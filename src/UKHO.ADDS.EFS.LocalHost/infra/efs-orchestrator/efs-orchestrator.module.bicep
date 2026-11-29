@@ -11,8 +11,6 @@ param efs_cae_outputs_azure_container_registry_managed_identity_id string
 
 param efs_orchestrator_containerimage string
 
-param efs_service_identity_outputs_id string
-
 param efs_orchestrator_containerport string
 
 param efs_storage_outputs_queueendpoint string
@@ -56,8 +54,6 @@ param efsb2cappsigninpolicy_value string
 param efs_appconfig_outputs_appconfigendpoint string
 
 param addsenvironment_value string
-
-param efs_service_identity_outputs_clientid string
 
 param orchestratorCpu string
 
@@ -211,10 +207,6 @@ resource efs_orchestrator 'Microsoft.App/containerApps@2025-02-02-preview' = {
               name: 'adds-environment'
               value: addsenvironment_value
             }
-            {
-              name: 'AZURE_CLIENT_ID'
-              value: efs_service_identity_outputs_clientid
-            }
           ]
           resources: {
             cpu: json(orchestratorCpu)
@@ -225,12 +217,6 @@ resource efs_orchestrator 'Microsoft.App/containerApps@2025-02-02-preview' = {
       scale: {
         minReplicas: 1
       }
-    }
-  }
-  identity: {
-    type: 'UserAssigned'
-    userAssignedIdentities: {
-      '${efs_service_identity_outputs_id}': { }
     }
   }
   tags: {
