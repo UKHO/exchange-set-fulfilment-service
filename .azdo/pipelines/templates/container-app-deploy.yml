@@ -29,6 +29,31 @@ steps:
         APP_NAME="${{ parameters.AppName }}"
         APP_SLUG="${APP_NAME//[^a-zA-Z0-9-]/-}"
 
+        get_identity_tail() {
+          local value="$1"
+          if [ -z "$value" ]; then
+            echo "<empty>"
+          else
+            echo "${value##*/}"
+          fi
+        }
+
+        if [ "$APP_NAME" = "efs-orchestrator" ]; then
+          echo "Identity diagnostics:"
+          echo "  ACR identity tail: $(get_identity_tail "$AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID")"
+          echo "  Orchestrator identity tail: $(get_identity_tail "$AZURE_EFS_ORCHESTRATOR_IDENTITY_ID")"
+
+          if [ -z "$AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID" ] || [ -z "$AZURE_EFS_ORCHESTRATOR_IDENTITY_ID" ]; then
+            echo "ERROR: Missing identity variables. Set AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID and AZURE_EFS_ORCHESTRATOR_IDENTITY_ID."
+            exit 1
+          fi
+
+          if [ "$AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID" = "$AZURE_EFS_ORCHESTRATOR_IDENTITY_ID" ]; then
+            echo "ERROR: Identity collision. AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID and AZURE_EFS_ORCHESTRATOR_IDENTITY_ID must be different values."
+            exit 1
+          fi
+        fi
+
         echo "========== ASPIRE PROJECTS =========="
         find . -name "*.csproj"
 
@@ -91,6 +116,31 @@ steps:
        
     ${{ else }}:
       inlineScript: |
+        get_identity_tail() {
+          local value="$1"
+          if [ -z "$value" ]; then
+            echo "<empty>"
+          else
+            echo "${value##*/}"
+          fi
+        }
+
+        if [ "${{ parameters.AppName }}" = "efs-orchestrator" ]; then
+          echo "Identity diagnostics:"
+          echo "  ACR identity tail: $(get_identity_tail "$AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID")"
+          echo "  Orchestrator identity tail: $(get_identity_tail "$AZURE_EFS_ORCHESTRATOR_IDENTITY_ID")"
+
+          if [ -z "$AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID" ] || [ -z "$AZURE_EFS_ORCHESTRATOR_IDENTITY_ID" ]; then
+            echo "ERROR: Missing identity variables. Set AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID and AZURE_EFS_ORCHESTRATOR_IDENTITY_ID."
+            exit 1
+          fi
+
+          if [ "$AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID" = "$AZURE_EFS_ORCHESTRATOR_IDENTITY_ID" ]; then
+            echo "ERROR: Identity collision. AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID and AZURE_EFS_ORCHESTRATOR_IDENTITY_ID must be different values."
+            exit 1
+          fi
+        fi
+
         azd deploy ${{ parameters.AppName }} --no-prompt
   env:
     AZURE_SUBSCRIPTION_ID: $(AZURE_SUBSCRIPTION_ID)
