@@ -50,6 +50,9 @@
       "efsContainerRegistryName": {
         "value": "${AZURE_EFS_CONTAINER_REGISTRY_NAME}"
       },
+      "efsContainerRegistryManagedIdentityId": {
+        "value": "${AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID}"
+      },
       "efsEventHubsNamespaceName": {
         "value": "${AZURE_EFS_EVENT_HUBS_NAMESPACE_NAME}"
       },
@@ -88,4 +91,3 @@
       }
     }
   }
-  

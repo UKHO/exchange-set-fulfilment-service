@@ -33,6 +33,7 @@ param efsB2cAppSigninPolicy string
 param efsB2cAppTenantId string
 param efsContainerAppsEnvironmentName string
 param efsContainerRegistryName string
+param efsContainerRegistryManagedIdentityId string = ''
 param efsEventHubsNamespaceName string
 @metadata({azd: {
   type: 'resourceGroup'
@@ -123,7 +124,7 @@ output EFS_APPCONFIG_APPCONFIGENDPOINT string = efs_appconfig.outputs.appConfigE
 output EFS_CAE_AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN string = efs_cae.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_DEFAULT_DOMAIN
 output EFS_CAE_AZURE_CONTAINER_APPS_ENVIRONMENT_ID string = efs_cae.outputs.AZURE_CONTAINER_APPS_ENVIRONMENT_ID
 output EFS_CAE_AZURE_CONTAINER_REGISTRY_ENDPOINT string = efs_cae_acr.outputs.loginServer
-output EFS_CAE_AZURE_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID string = efs_service_identity.outputs.id
+output EFS_CAE_AZURE_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID string = empty(efsContainerRegistryManagedIdentityId) ? efs_service_identity.outputs.id : efsContainerRegistryManagedIdentityId
 output EFS_EVENTS_NAMESPACE_EVENTHUBSENDPOINT string = efs_events_namespace.outputs.eventHubsEndpoint
 output EFS_EVENTS_NAMESPACE_EVENTHUBSHOSTNAME string = efs_events_namespace.outputs.eventHubsHostName
 output EFS_ORCHESTRATOR_IDENTITY_CLIENTID string = efs_service_identity.outputs.clientId
