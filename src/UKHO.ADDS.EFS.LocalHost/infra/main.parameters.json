@@ -53,6 +53,12 @@
       "efsContainerRegistryManagedIdentityId": {
         "value": "${AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID}"
       },
+      "efsOrchestratorIdentityClientId": {
+        "value": "${AZURE_EFS_ORCHESTRATOR_IDENTITY_CLIENT_ID}"
+      },
+      "efsOrchestratorIdentityId": {
+        "value": "${AZURE_EFS_ORCHESTRATOR_IDENTITY_ID}"
+      },
       "efsEventHubsNamespaceName": {
         "value": "${AZURE_EFS_EVENT_HUBS_NAMESPACE_NAME}"
       },

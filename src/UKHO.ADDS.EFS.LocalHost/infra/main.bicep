@@ -34,6 +34,8 @@ param efsB2cAppTenantId string
 param efsContainerAppsEnvironmentName string
 param efsContainerRegistryName string
 param efsContainerRegistryManagedIdentityId string = ''
+param efsOrchestratorIdentityClientId string = ''
+param efsOrchestratorIdentityId string = ''
 param efsEventHubsNamespaceName string
 @metadata({azd: {
   type: 'resourceGroup'
@@ -127,8 +129,8 @@ output EFS_CAE_AZURE_CONTAINER_REGISTRY_ENDPOINT string = efs_cae_acr.outputs.lo
 output EFS_CAE_AZURE_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID string = empty(efsContainerRegistryManagedIdentityId) ? efs_service_identity.outputs.id : efsContainerRegistryManagedIdentityId
 output EFS_EVENTS_NAMESPACE_EVENTHUBSENDPOINT string = efs_events_namespace.outputs.eventHubsEndpoint
 output EFS_EVENTS_NAMESPACE_EVENTHUBSHOSTNAME string = efs_events_namespace.outputs.eventHubsHostName
-output EFS_ORCHESTRATOR_IDENTITY_CLIENTID string = efs_service_identity.outputs.clientId
-output EFS_ORCHESTRATOR_IDENTITY_ID string = efs_service_identity.outputs.id
+output EFS_ORCHESTRATOR_IDENTITY_CLIENTID string = empty(efsOrchestratorIdentityClientId) ? efs_service_identity.outputs.clientId : efsOrchestratorIdentityClientId
+output EFS_ORCHESTRATOR_IDENTITY_ID string = empty(efsOrchestratorIdentityId) ? efs_service_identity.outputs.id : efsOrchestratorIdentityId
 output EFS_SERVICE_IDENTITY_CLIENTID string = efs_service_identity.outputs.clientId
 output EFS_SERVICE_IDENTITY_ID string = efs_service_identity.outputs.id
 output EFS_STORAGE_BLOBENDPOINT string = efs_storage.outputs.blobEndpoint
