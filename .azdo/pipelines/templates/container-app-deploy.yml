@@ -38,10 +38,21 @@ steps:
           fi
         }
 
+        is_unresolved_macro() {
+          local value="$1"
+          [[ "$value" == '$('*')' ]]
+        }
+
         if [ "$APP_NAME" = "efs-orchestrator" ]; then
           echo "Identity diagnostics:"
           echo "  ACR identity tail: $(get_identity_tail "$AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID")"
           echo "  Orchestrator identity tail: $(get_identity_tail "$AZURE_EFS_ORCHESTRATOR_IDENTITY_ID")"
+
+          if is_unresolved_macro "$AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID" || is_unresolved_macro "$AZURE_EFS_ORCHESTRATOR_IDENTITY_ID"; then
+            echo "ERROR: Identity variables are unresolved Azure DevOps macros (for example '[33m\$(VAR_NAME)[0m')."
+            echo "Set concrete resource ID values in pipeline variables for AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID and AZURE_EFS_ORCHESTRATOR_IDENTITY_ID."
+            exit 1
+          fi
 
           if [ -z "$AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID" ] || [ -z "$AZURE_EFS_ORCHESTRATOR_IDENTITY_ID" ]; then
             echo "ERROR: Missing identity variables. Set AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID and AZURE_EFS_ORCHESTRATOR_IDENTITY_ID."
@@ -125,10 +136,21 @@ steps:
           fi
         }
 
+        is_unresolved_macro() {
+          local value="$1"
+          [[ "$value" == '$('*')' ]]
+        }
+
         if [ "${{ parameters.AppName }}" = "efs-orchestrator" ]; then
           echo "Identity diagnostics:"
           echo "  ACR identity tail: $(get_identity_tail "$AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID")"
           echo "  Orchestrator identity tail: $(get_identity_tail "$AZURE_EFS_ORCHESTRATOR_IDENTITY_ID")"
+
+          if is_unresolved_macro "$AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID" || is_unresolved_macro "$AZURE_EFS_ORCHESTRATOR_IDENTITY_ID"; then
+            echo "ERROR: Identity variables are unresolved Azure DevOps macros (for example '[33m\$(VAR_NAME)[0m')."
+            echo "Set concrete resource ID values in pipeline variables for AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID and AZURE_EFS_ORCHESTRATOR_IDENTITY_ID."
+            exit 1
+          fi
 
           if [ -z "$AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID" ] || [ -z "$AZURE_EFS_ORCHESTRATOR_IDENTITY_ID" ]; then
             echo "ERROR: Missing identity variables. Set AZURE_EFS_CONTAINER_REGISTRY_MANAGED_IDENTITY_ID and AZURE_EFS_ORCHESTRATOR_IDENTITY_ID."
