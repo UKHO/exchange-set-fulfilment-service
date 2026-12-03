@@ -74,7 +74,7 @@ resources:
     type: github
     endpoint: ukho
     name: ukho/devops-trigger-adds-autotest-pipeline
-    ref: refs/heads/main
+    ref: refs/heads/feature/320340-update-autotest-pipeline-for-s57/s100-tests
   - repository: UKHOTemplates
     type: github
     name: UKHO/devops-pipelinetemplates
@@ -152,63 +152,63 @@ stages:
     jobs:
     - template: templates/test.yml
 
-  - stage: DevDeploy
-    dependsOn:
-    - VulnerabilityChecks
-    - Test
-    displayName: Dev deploy
-    jobs:
-    - template: templates/continuous-deployment.yml
-      parameters:
-        AzureDevOpsEnvironment: Ess-Dev
-        ShortName: dev
-        AdditionalDebugging: ${{ parameters.AdditionalDebugging }}
-        DeployOrchestrator: ${{ parameters.DeployOrchestrator }}
-        DeployBuilderS100: ${{ parameters.DeployBuilderS100 }}
-        DeployAddsMock: ${{ parameters.DeployAddsMock }}
-        IncludeAddsMock: true
-        DeployRedis: ${{ parameters.DeployRedis }}
+  # - stage: DevDeploy
+  #   dependsOn:
+  #   - VulnerabilityChecks
+  #   - Test
+  #   displayName: Dev deploy
+  #   jobs:
+  #   - template: templates/continuous-deployment.yml
+  #     parameters:
+  #       AzureDevOpsEnvironment: Ess-Dev
+  #       ShortName: dev
+  #       AdditionalDebugging: ${{ parameters.AdditionalDebugging }}
+  #       DeployOrchestrator: ${{ parameters.DeployOrchestrator }}
+  #       DeployBuilderS100: ${{ parameters.DeployBuilderS100 }}
+  #       DeployAddsMock: ${{ parameters.DeployAddsMock }}
+  #       IncludeAddsMock: true
+  #       DeployRedis: ${{ parameters.DeployRedis }}
 
-  - stage: vnextiatDeploy
-    dependsOn:
-    - DevDeploy
-    displayName: vNext IAT Deploy
-    condition: and(succeeded(), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/heads/dev/')))
-    jobs:
-    - template: templates/continuous-deployment.yml
-      parameters:
-        AzureDevOpsEnvironment: Ess-vnextiat
-        ShortName: vnextiat
-        AdditionalDebugging: ${{ parameters.AdditionalDebugging }}
-        DeployOrchestrator: ${{ parameters.DeployOrchestrator }}
-        DeployBuilderS100: ${{ parameters.DeployBuilderS100 }}
-        DeployAddsMock: ${{ parameters.DeployAddsMock }}
-        IncludeAddsMock: false
-        DeployRedis: ${{ parameters.DeployRedis }}
-        RunAddsTests: 'vNextIAT'
+  # - stage: vnextiatDeploy
+  #   dependsOn:
+  #   - DevDeploy
+  #   displayName: vNext IAT Deploy
+  #   condition: and(succeeded(), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/heads/dev/')))
+  #   jobs:
+  #   - template: templates/continuous-deployment.yml
+  #     parameters:
+  #       AzureDevOpsEnvironment: Ess-vnextiat
+  #       ShortName: vnextiat
+  #       AdditionalDebugging: ${{ parameters.AdditionalDebugging }}
+  #       DeployOrchestrator: ${{ parameters.DeployOrchestrator }}
+  #       DeployBuilderS100: ${{ parameters.DeployBuilderS100 }}
+  #       DeployAddsMock: ${{ parameters.DeployAddsMock }}
+  #       IncludeAddsMock: false
+  #       DeployRedis: ${{ parameters.DeployRedis }}
+  #       RunAddsTests: 'vNextIAT'
 
-  - stage: vnexte2eDeploy
-    dependsOn:
-    - vnextiatDeploy
-    displayName: vNextE2E Deploy
-    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
-    jobs:
-    - template: templates/continuous-deployment.yml
-      parameters:
-        AzureDevOpsEnvironment: Ess-vnexte2e
-        ShortName: vnexte2e
-        AdditionalDebugging: ${{ parameters.AdditionalDebugging }}
-        DeployOrchestrator: ${{ parameters.DeployOrchestrator }}
-        DeployBuilderS100: ${{ parameters.DeployBuilderS100 }}
-        DeployAddsMock: ${{ parameters.DeployAddsMock }}
-        IncludeAddsMock: false
-        DeployRedis: ${{ parameters.DeployRedis }}
+  # - stage: vnexte2eDeploy
+  #   dependsOn:
+  #   - vnextiatDeploy
+  #   displayName: vNextE2E Deploy
+  #   condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+  #   jobs:
+  #   - template: templates/continuous-deployment.yml
+  #     parameters:
+  #       AzureDevOpsEnvironment: Ess-vnexte2e
+  #       ShortName: vnexte2e
+  #       AdditionalDebugging: ${{ parameters.AdditionalDebugging }}
+  #       DeployOrchestrator: ${{ parameters.DeployOrchestrator }}
+  #       DeployBuilderS100: ${{ parameters.DeployBuilderS100 }}
+  #       DeployAddsMock: ${{ parameters.DeployAddsMock }}
+  #       IncludeAddsMock: false
+  #       DeployRedis: ${{ parameters.DeployRedis }}
 
   - stage: iatDeploy
-    dependsOn:
-    - DevDeploy
+    # dependsOn:
+    # - DevDeploy
     displayName: IAT Deploy
-    condition: and(succeeded(), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')))
+    # condition: and(succeeded(), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')))
     jobs:
     - template: templates/continuous-deployment.yml
       parameters:
@@ -222,40 +222,40 @@ stages:
         DeployRedis: ${{ parameters.DeployRedis }}
         RunAddsTests: 'IAT'
 
-  - stage: prpDeploy
-    dependsOn:
-    - iatDeploy
-    displayName: Pre-Prod Deploy
-    condition: and(succeeded(), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')))
-    jobs:
-    - template: templates/continuous-deployment.yml
-      parameters:
-        AzureDevOpsEnvironment: Ess-PreProd
-        ShortName: prp
-        AdditionalDebugging: ${{ parameters.AdditionalDebugging }}
-        DeployOrchestrator: ${{ parameters.DeployOrchestrator }}
-        DeployBuilderS100: ${{ parameters.DeployBuilderS100 }}
-        DeployAddsMock: ${{ parameters.DeployAddsMock }}
-        IncludeAddsMock: false
-        DeployRedis: ${{ parameters.DeployRedis }}
-        IICWorkspace: live
+  # - stage: prpDeploy
+  #   dependsOn:
+  #   - iatDeploy
+  #   displayName: Pre-Prod Deploy
+  #   condition: and(succeeded(), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')))
+  #   jobs:
+  #   - template: templates/continuous-deployment.yml
+  #     parameters:
+  #       AzureDevOpsEnvironment: Ess-PreProd
+  #       ShortName: prp
+  #       AdditionalDebugging: ${{ parameters.AdditionalDebugging }}
+  #       DeployOrchestrator: ${{ parameters.DeployOrchestrator }}
+  #       DeployBuilderS100: ${{ parameters.DeployBuilderS100 }}
+  #       DeployAddsMock: ${{ parameters.DeployAddsMock }}
+  #       IncludeAddsMock: false
+  #       DeployRedis: ${{ parameters.DeployRedis }}
+  #       IICWorkspace: live
 
-  - stage: Live
-    dependsOn:
-    - prpDeploy
-    displayName: Live Deploy
-    condition: and(succeeded(), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')))
-    jobs:
-    - template: templates/continuous-deployment.yml
-      parameters:
-        AzureDevOpsEnvironment: Ess-Live
-        ShortName: Live
-        AdditionalDebugging: ${{ parameters.AdditionalDebugging }}
-        DeployOrchestrator: ${{ parameters.DeployOrchestrator }}
-        DeployBuilderS100: ${{ parameters.DeployBuilderS100 }}
-        DeployAddsMock: ${{ parameters.DeployAddsMock }}
-        IncludeAddsMock: false
-        DeployRedis: ${{ parameters.DeployRedis }}
-        IICWorkspace: live
-        TiberiusEnvironment: BUS
-        RetainPipeline: true
+  # - stage: Live
+  #   dependsOn:
+  #   - prpDeploy
+  #   displayName: Live Deploy
+  #   condition: and(succeeded(), or(eq(variables['Build.SourceBranch'], 'refs/heads/main'), startsWith(variables['Build.SourceBranch'], 'refs/heads/release/')))
+  #   jobs:
+  #   - template: templates/continuous-deployment.yml
+  #     parameters:
+  #       AzureDevOpsEnvironment: Ess-Live
+  #       ShortName: Live
+  #       AdditionalDebugging: ${{ parameters.AdditionalDebugging }}
+  #       DeployOrchestrator: ${{ parameters.DeployOrchestrator }}
+  #       DeployBuilderS100: ${{ parameters.DeployBuilderS100 }}
+  #       DeployAddsMock: ${{ parameters.DeployAddsMock }}
+  #       IncludeAddsMock: false
+  #       DeployRedis: ${{ parameters.DeployRedis }}
+  #       IICWorkspace: live
+  #       TiberiusEnvironment: BUS
+  #       RetainPipeline: true
