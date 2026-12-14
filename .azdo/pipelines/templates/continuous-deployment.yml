@@ -139,6 +139,7 @@ jobs:
 
         - task: AzureCLI@2
           displayName: Package application
+          timeoutInMinutes: 120
           inputs:
             azureSubscription: ${{ variables.AzureSubscription }}
             workingDirectory: $(Build.SourcesDirectory)/efs/src/UKHO.ADDS.EFS.LocalHost
@@ -155,7 +156,7 @@ jobs:
                 echo "--------------------------------------------------------------------------------"
             ${{ else }}:
               inlineScript: |
-                azd package --no-prompt
+                azd package --no-prompt --debug
           env:
             AZURE_SUBSCRIPTION_ID: $(AZURE_SUBSCRIPTION_ID)
             AZURE_ENV_NAME: $(AZURE_ENV_NAME)
