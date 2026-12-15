@@ -139,7 +139,7 @@ jobs:
 
         - task: AzureCLI@2
           displayName: Package application
-          timeoutInMinutes: 120
+          timeoutInMinutes: 180
           inputs:
             azureSubscription: ${{ variables.AzureSubscription }}
             workingDirectory: $(Build.SourcesDirectory)/efs/src/UKHO.ADDS.EFS.LocalHost
@@ -147,8 +147,13 @@ jobs:
             scriptLocation: inlineScript
             ${{ if eq(parameters.AdditionalDebugging, true) }}:
               inlineScript: |
-                set -e
-                azd package --no-prompt --debug
+                set -euo pipefail
+                set -x
+
+                export AZURE_CORE_LOG_LEVEL=debug
+                echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Starting azd package (debug mode)"
+                azd package --no-prompt --debug 2>&1 | tee "$(Agent.TempDirectory)/azd-package-debug.log"
+                echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Completed azd package (debug mode)"
 
                 echo "Current azd variables:"
                 echo "--------------------------------------------------------------------------------"
@@ -156,7 +161,7 @@ jobs:
                 echo "--------------------------------------------------------------------------------"
             ${{ else }}:
               inlineScript: |
-                azd package --no-prompt --debug
+                azd package --no-prompt
           env:
             AZURE_SUBSCRIPTION_ID: $(AZURE_SUBSCRIPTION_ID)
             AZURE_ENV_NAME: $(AZURE_ENV_NAME)
