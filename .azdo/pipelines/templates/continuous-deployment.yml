@@ -152,7 +152,8 @@ jobs:
               preflightLog="${logDir}/apphost-manifest-preflight.log"
 
               echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Generating AppHost manifest preflight"
-              dotnet run --project UKHO.ADDS.EFS.LocalHost.csproj --publisher manifest --output-path "${manifestOut}" 2>&1 | tee "${preflightLog}"
+              export ASPIRE_SUPPRESS_CLI_RUN_HOOK=true
+              dotnet run --no-launch-profile --project UKHO.ADDS.EFS.LocalHost.csproj --publisher manifest --output-path "${manifestOut}" 2>&1 | tee "${preflightLog}"
 
               if [ ! -s "${manifestOut}" ]; then
                 echo "##vso[task.logissue type=error]Preflight failed: AppHost manifest was not generated at ${manifestOut}"
