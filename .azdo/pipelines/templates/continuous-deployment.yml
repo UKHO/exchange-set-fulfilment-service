@@ -137,6 +137,31 @@ jobs:
           parameters:
             AzureSubscription: ${{ variables.AzureSubscription }}
 
+        - task: Bash@3
+          displayName: Preflight AppHost manifest generation
+          inputs:
+            targetType: inline
+            workingDirectory: $(Build.SourcesDirectory)/efs/src/UKHO.ADDS.EFS.LocalHost
+            script: |
+              set -euo pipefail
+
+              logDir="${AGENT_TEMPDIRECTORY}/azd-logs"
+              mkdir -p "${logDir}"
+
+              manifestOut="${logDir}/apphost-manifest-preflight.json"
+              preflightLog="${logDir}/apphost-manifest-preflight.log"
+
+              echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Generating AppHost manifest preflight"
+              dotnet run --project UKHO.ADDS.EFS.LocalHost.csproj --publisher manifest --output-path "${manifestOut}" 2>&1 | tee "${preflightLog}"
+
+              if [ ! -s "${manifestOut}" ]; then
+                echo "##vso[task.logissue type=error]Preflight failed: AppHost manifest was not generated at ${manifestOut}"
+                exit 1
+              fi
+
+              echo "Preflight manifest generated: ${manifestOut}"
+              head -n 40 "${manifestOut}" || true
+
         - task: AzureCLI@2
           displayName: Package application
           timeoutInMinutes: 180
