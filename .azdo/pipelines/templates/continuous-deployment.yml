@@ -202,36 +202,44 @@ jobs:
             workingDirectory: $(Build.SourcesDirectory)/efs/src/UKHO.ADDS.EFS.LocalHost
             scriptType: bash
             scriptLocation: inlineScript
-            ${{ if eq(parameters.AdditionalDebugging, true) }}:
-              inlineScript: |
-                set -euo pipefail
-                set -x
+            inlineScript: |
+              set -euo pipefail
 
-                export AZURE_CORE_LOG_LEVEL=debug
-                logDir="${AGENT_TEMPDIRECTORY}/azd-logs"
-                mkdir -p "${logDir}"
-                logFile="${logDir}/azd-package.log"
-                : > "${logFile}"
-                echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Package step started (debug branch)" | tee -a "${logFile}"
+              export AZURE_CORE_LOG_LEVEL=debug
+              logDir="${AGENT_TEMPDIRECTORY}/azd-logs"
+              mkdir -p "${logDir}"
+              logFile="${logDir}/azd-package.log"
+              aspireLogDir="${HOME}/.aspire/logs"
+              : > "${logFile}"
 
-                echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Starting azd package (debug mode)"
-                azd package --no-prompt --debug 2>&1 | tee -a "${logFile}"
-                echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Completed azd package (debug mode)"
+              echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Package step started (forced debug mode)" | tee -a "${logFile}"
+              echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Running azd package --no-prompt --debug with 170 minute timeout" | tee -a "${logFile}"
 
-                echo "Current azd variables:"
-                echo "--------------------------------------------------------------------------------"
-                azd env get-values
-                echo "--------------------------------------------------------------------------------"
-            ${{ else }}:
-              inlineScript: |
-                set -euo pipefail
-                logDir="${AGENT_TEMPDIRECTORY}/azd-logs"
-                mkdir -p "${logDir}"
-                logFile="${logDir}/azd-package.log"
-                : > "${logFile}"
-                echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Package step started (non-debug branch)" | tee -a "${logFile}"
+              set +e
+              timeout 170m azd package --no-prompt --debug 2>&1 | tee -a "${logFile}"
+              azdExit=${PIPESTATUS[0]}
+              set -e
 
-                azd package --no-prompt 2>&1 | tee -a "${logFile}"
+              if [ -d "${aspireLogDir}" ]; then
+                cp -f "${aspireLogDir}"/*.log "${logDir}/" 2>/dev/null || true
+              fi
+
+              echo "azd package exit code: ${azdExit}" | tee -a "${logFile}"
+              echo "azd package log size bytes: $(wc -c < "${logFile}")" | tee -a "${logFile}"
+              echo "--- azd package log tail (last 200 lines) ---"
+              tail -n 200 "${logFile}" || true
+              echo "--- marker scan ---"
+              grep -nEi "Analyzing Aspire Application|backchannel|PublishComplete|Pipeline completed|RequestStopAsync|Stopping application|WaitForShutdownAsync" "${logFile}" || true
+
+              if [ "${azdExit}" -eq 124 ]; then
+                echo "##vso[task.logissue type=error]azd package timed out after 170 minutes."
+                exit 1
+              fi
+
+              if [ "${azdExit}" -ne 0 ]; then
+                echo "##vso[task.logissue type=error]azd package failed with exit code ${azdExit}."
+                exit "${azdExit}"
+              fi
           env:
             AZURE_SUBSCRIPTION_ID: $(AZURE_SUBSCRIPTION_ID)
             AZURE_ENV_NAME: $(AZURE_ENV_NAME)

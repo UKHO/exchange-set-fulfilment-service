@@ -30,6 +30,9 @@ namespace UKHO.ADDS.EFS.LocalHost
             !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AZURE_ENV_NAME")) ||
             !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("AZD_DEBUG"));
 
+        private static bool ShouldDisableAspireBackchannel() =>
+            string.Equals(Environment.GetEnvironmentVariable("EFS_DISABLE_ASPIRE_BACKCHANNEL"), "true", StringComparison.OrdinalIgnoreCase);
+
         private static async Task<int> Main(string[] args)
         {
             Log.Logger = new LoggerConfiguration()
@@ -40,6 +43,7 @@ namespace UKHO.ADDS.EFS.LocalHost
 
             if (IsPublish(args) &&
                 IsAzdPackageContext() &&
+                ShouldDisableAspireBackchannel() &&
                 !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("ASPIRE_BACKCHANNEL_PATH")))
             {
                 // Force PipelineExecutor path that self-stops after publish completes
