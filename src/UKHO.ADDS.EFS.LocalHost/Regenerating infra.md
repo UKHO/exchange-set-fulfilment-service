@@ -5,13 +5,13 @@ The Bicep files used for deployment were initially created by running `azd infra
 If we need to regenerate from scratch again then you can run the `azd regenerate.cmd` script in the AppHost project. Afterwards the following updates need to be done:
 
 1. `efs-cae.module.bicep` Undo all changes. This is an existing resource but currently the ```PublishAsExisting``` method isn't respected.
-2. `efs-orchestrator.module.bicep`
+2. `efs-orchestrator-containerapp.module.bicep`
    1. Change ```cpu: orchestratorCpu``` to ```cpu: json(orchestratorCpu)```.
    2. Remove the ```efs_cae_outputs_azure_container_registry_managed_identity_id``` reference from identity/useridentities collection as both identities will now be the same and duplicates aren't allowed.
 3. `adds-mocks-efs.tmpl.bicepparam` Add new parameters:
    1. ```param whiteListedIps = readEnvironmentVariable('AZURE_WHITE_LISTED_IPS')```
    2. ```param agentIpAddress = readEnvironmentVariable('AZURE_DEVOPS_AGENT_IP')```
-4. `adds-mocks-efs.module.bicep`
+4. `adds-mocks-efs-containerapp.module.bicep`
    1. Change ```cpu: addsMocksCpu``` to ```cpu: json(addsMocksCpu)```.
    2. Add parameters:
       1. ```param whiteListedIps string```
