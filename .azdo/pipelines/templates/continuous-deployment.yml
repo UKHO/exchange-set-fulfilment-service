@@ -153,9 +153,40 @@ jobs:
 
               echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Generating AppHost manifest preflight"
               export ASPIRE_SUPPRESS_CLI_RUN_HOOK=true
-              dotnet run --no-launch-profile --project UKHO.ADDS.EFS.LocalHost.csproj --publisher manifest --output-path "${manifestOut}" 2>&1 | tee "${preflightLog}"
+              rm -f "${manifestOut}"
 
-              if [ ! -s "${manifestOut}" ]; then
+              set +e
+              dotnet run --no-launch-profile --project UKHO.ADDS.EFS.LocalHost.csproj --publisher manifest --output-path "${manifestOut}" \
+                > >(tee "${preflightLog}") 2>&1 &
+              preflightPid=$!
+              set -e
+
+              echo "Started preflight process PID=${preflightPid}"
+
+              deadline=$((SECONDS + 180))
+              manifestGenerated=false
+
+              while kill -0 "${preflightPid}" 2>/dev/null; do
+                if [ -s "${manifestOut}" ]; then
+                  manifestGenerated=true
+                  echo "Manifest detected. Stopping preflight process ${preflightPid}."
+                  kill "${preflightPid}" 2>/dev/null || true
+                  break
+                fi
+
+                if [ "${SECONDS}" -ge "${deadline}" ]; then
+                  echo "##vso[task.logissue type=error]Preflight timed out before manifest was generated."
+                  kill "${preflightPid}" 2>/dev/null || true
+                  wait "${preflightPid}" || true
+                  exit 1
+                fi
+
+                sleep 1
+              done
+
+              wait "${preflightPid}" || true
+
+              if [ "${manifestGenerated}" != "true" ] || [ ! -s "${manifestOut}" ]; then
                 echo "##vso[task.logissue type=error]Preflight failed: AppHost manifest was not generated at ${manifestOut}"
                 exit 1
               fi
@@ -180,9 +211,11 @@ jobs:
                 logDir="${AGENT_TEMPDIRECTORY}/azd-logs"
                 mkdir -p "${logDir}"
                 logFile="${logDir}/azd-package.log"
+                : > "${logFile}"
+                echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Package step started (debug branch)" | tee -a "${logFile}"
 
                 echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Starting azd package (debug mode)"
-                azd package --no-prompt --debug 2>&1 | tee "${logFile}"
+                azd package --no-prompt --debug 2>&1 | tee -a "${logFile}"
                 echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Completed azd package (debug mode)"
 
                 echo "Current azd variables:"
@@ -195,8 +228,10 @@ jobs:
                 logDir="${AGENT_TEMPDIRECTORY}/azd-logs"
                 mkdir -p "${logDir}"
                 logFile="${logDir}/azd-package.log"
+                : > "${logFile}"
+                echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Package step started (non-debug branch)" | tee -a "${logFile}"
 
-                azd package --no-prompt 2>&1 | tee "${logFile}"
+                azd package --no-prompt 2>&1 | tee -a "${logFile}"
           env:
             AZURE_SUBSCRIPTION_ID: $(AZURE_SUBSCRIPTION_ID)
             AZURE_ENV_NAME: $(AZURE_ENV_NAME)
@@ -230,10 +265,12 @@ jobs:
                 done
               else
                 echo "##vso[task.logissue type=warning]Package log not found at ${logFile}"
+                echo "Available files in ${AGENT_TEMPDIRECTORY}/azd-logs (if any):"
+                ls -la "${AGENT_TEMPDIRECTORY}/azd-logs" || true
               fi
 
-              echo "Searching for apphost-manifest.json under ${AGENT_TEMPDIRECTORY}"
-              manifestMatches=$(find "${AGENT_TEMPDIRECTORY}" -type f -name "apphost-manifest.json" -print)
+              echo "Searching for apphost-manifest*.json under ${AGENT_TEMPDIRECTORY}"
+              manifestMatches=$(find "${AGENT_TEMPDIRECTORY}" -type f \( -name "apphost-manifest.json" -o -name "apphost-manifest-preflight.json" \) -print)
               if [ -z "${manifestMatches}" ]; then
                 echo "##vso[task.logissue type=warning]AppHost manifest not found. Artifact generation may have failed before publish completed."
               else
