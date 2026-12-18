@@ -1,4 +1,4 @@
-using './efs-builder-s100.module.bicep'
+using './efs-builder-s100-containerapp.module.bicep'
 
 param efs_cae_outputs_azure_container_apps_environment_id = readEnvironmentVariable('EFS_CAE_AZURE_CONTAINER_APPS_ENVIRONMENT_ID')
 param efs_cae_outputs_azure_container_registry_endpoint = readEnvironmentVariable('EFS_CAE_AZURE_CONTAINER_REGISTRY_ENDPOINT')
