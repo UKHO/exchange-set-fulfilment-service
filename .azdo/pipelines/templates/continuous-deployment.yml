@@ -151,8 +151,12 @@ jobs:
                 set -x
 
                 export AZURE_CORE_LOG_LEVEL=debug
+                logDir="${AGENT_TEMPDIRECTORY}/azd-logs"
+                mkdir -p "${logDir}"
+                logFile="${logDir}/azd-package.log"
+
                 echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Starting azd package (debug mode)"
-                azd package --no-prompt --debug 2>&1 | tee "$(Agent.TempDirectory)/azd-package-debug.log"
+                azd package --no-prompt --debug 2>&1 | tee "${logFile}"
                 echo "[$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Completed azd package (debug mode)"
 
                 echo "Current azd variables:"
@@ -161,12 +165,66 @@ jobs:
                 echo "--------------------------------------------------------------------------------"
             ${{ else }}:
               inlineScript: |
-                azd package --no-prompt
+                set -euo pipefail
+                logDir="${AGENT_TEMPDIRECTORY}/azd-logs"
+                mkdir -p "${logDir}"
+                logFile="${logDir}/azd-package.log"
+
+                azd package --no-prompt 2>&1 | tee "${logFile}"
           env:
             AZURE_SUBSCRIPTION_ID: $(AZURE_SUBSCRIPTION_ID)
             AZURE_ENV_NAME: $(AZURE_ENV_NAME)
             AZURE_LOCATION: $(AZURE_LOCATION)
             AZURE_SUBNET_RESOURCE_ID: $(AZURE_SUBNET_RESOURCE_ID)
+
+        - task: Bash@3
+          displayName: Check AppHost manifest and key publish markers
+          condition: always()
+          inputs:
+            targetType: inline
+            script: |
+              set -euo pipefail
+
+              logFile="${AGENT_TEMPDIRECTORY}/azd-logs/azd-package.log"
+              markers=(
+                "Waiting for backchannel connection before publishing"
+                "Connected to AppHost backchannel"
+                "PublishComplete"
+                "Pipeline completed"
+                "RequestStopAsync"
+                "Stopping application"
+                "WaitForShutdownAsync"
+              )
+
+              echo "Inspecting package log at: ${logFile}"
+              if [ -f "${logFile}" ]; then
+                for marker in "${markers[@]}"; do
+                  echo "--- marker: ${marker}"
+                  grep -nF "${marker}" "${logFile}" || echo "(not found)"
+                done
+              else
+                echo "##vso[task.logissue type=warning]Package log not found at ${logFile}"
+              fi
+
+              echo "Searching for apphost-manifest.json under ${AGENT_TEMPDIRECTORY}"
+              manifestMatches=$(find "${AGENT_TEMPDIRECTORY}" -type f -name "apphost-manifest.json" -print)
+              if [ -z "${manifestMatches}" ]; then
+                echo "##vso[task.logissue type=warning]AppHost manifest not found. Artifact generation may have failed before publish completed."
+              else
+                echo "AppHost manifest file(s) found:"
+                echo "${manifestMatches}"
+                firstManifest=$(echo "${manifestMatches}" | head -n 1)
+                echo "Preview of first manifest (${firstManifest}):"
+                head -n 40 "${firstManifest}" || true
+              fi
+
+        - task: PublishPipelineArtifact@1
+          displayName: Publish azd package full logs
+          condition: always()
+          inputs:
+            targetPath: '$(Agent.TempDirectory)/azd-logs'
+            artifact: 'azd-package-logs-${{ lower(parameters.ShortName) }}'
+            publishLocation: pipeline
 
         - task: AzureCLI@2
           displayName: Provision infrastructure
