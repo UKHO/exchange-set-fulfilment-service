@@ -31,19 +31,22 @@ namespace UKHO.ADDS.EFS.LocalHost
             Log.Information("ADDS EFS Local Host Aspire Orchestrator");
 
             var builder = DistributedApplication.CreateBuilder(args);
-            builder.Configuration.SetBasePath(Directory.GetCurrentDirectory());
+            if (!builder.ExecutionContext.IsPublishMode)
+            {
+                builder.Configuration.SetBasePath(Directory.GetCurrentDirectory());
+            }
 
             await BuildEfs(builder);
 
             var application = builder.Build();
 
-            //if (builder.ExecutionContext.IsPublishMode)
-            //{
-            //    await RunPublishAsync(application, args);
-            //    Log.CloseAndFlush();
-            //    Environment.Exit(0);
-            //    return 0;
-            //}
+            if (builder.ExecutionContext.IsPublishMode)
+            {
+                var exitCode = await RunPublishAsync(application, args);
+                Log.CloseAndFlush();
+                Environment.Exit(exitCode);
+                return exitCode;
+            }
 
             await application.RunAsync();
 
@@ -205,52 +208,69 @@ namespace UKHO.ADDS.EFS.LocalHost
             }
         }
 
-        ///// <summary>
-        ///// Aspire 13.x keeps the AppHost process alive after the manifest has been published (observed in the azd package/provision pipeline),
-        ///// which makes 'azd' wait forever. When an output path is supplied, stop the host once the manifest file has been written.
-        ///// </summary>
-        //private static async Task RunPublishAsync(DistributedApplication application, string[] args)
-        //{
-        //    var startedUtc = DateTime.UtcNow;
-        //    var outputPath = GetArgumentValue(args, "--output-path");
-        //    var runTask = application.RunAsync();
+        /// <summary>
+        /// Aspire 13.x+ continues running publish pipeline steps (container runtime checks, Azure credential lookups) after the manifest
+        /// has been written, which keeps the AppHost alive and makes 'azd' wait forever. azd only needs the manifest, so stop the host
+        /// once it has been written. Returns a non-zero exit code if publishing failed or no manifest was produced.
+        /// </summary>
+        private static async Task<int> RunPublishAsync(DistributedApplication application, string[] args)
+        {
+            var startedUtc = DateTime.UtcNow;
+            var outputPath = GetArgumentValue(args, "--output-path");
+            var runTask = application.RunAsync();
 
-        //    if (outputPath is null)
-        //    {
-        //        await runTask;
-        //        return;
-        //    }
+            if (outputPath is null)
+            {
+                await runTask;
+                return 0;
+            }
 
-        //    var deadline = startedUtc.AddMinutes(15);
+            var manifestWritten = false;
+            var deadline = startedUtc.AddMinutes(15);
 
-        //    while (!runTask.IsCompleted && DateTime.UtcNow < deadline)
-        //    {
-        //        var manifest = new FileInfo(outputPath);
+            while (!runTask.IsCompleted && DateTime.UtcNow < deadline)
+            {
+                var manifest = new FileInfo(outputPath);
 
-        //        if (manifest.Exists && manifest.Length > 0 && manifest.LastWriteTimeUtc >= startedUtc)
-        //        {
-        //            Log.Information("Manifest written to {OutputPath}, stopping AppHost", outputPath);
-        //            await Task.Delay(TimeSpan.FromSeconds(5));
-        //            break;
-        //        }
+                if (manifest.Exists && manifest.Length > 0 && manifest.LastWriteTimeUtc >= startedUtc)
+                {
+                    manifestWritten = true;
+                    Log.Information("Manifest written to {OutputPath}, stopping AppHost", outputPath);
+                    await Task.Delay(TimeSpan.FromSeconds(5));
+                    break;
+                }
 
-        //        await Task.Delay(TimeSpan.FromMilliseconds(500));
-        //    }
+                await Task.Delay(TimeSpan.FromMilliseconds(500));
+            }
 
-        //    if (!runTask.IsCompleted)
-        //    {
-        //        using var stopTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            if (runTask.IsFaulted)
+            {
+                Log.Error(runTask.Exception, "AppHost failed while publishing");
+                return 1;
+            }
 
-        //        try
-        //        {
-        //            await application.StopAsync(stopTimeout.Token);
-        //        }
-        //        catch (OperationCanceledException)
-        //        {
-        //            Log.Warning("Timed out stopping the AppHost after publishing");
-        //        }
-        //    }
-        //}
+            if (!runTask.IsCompleted)
+            {
+                using var stopTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+
+                try
+                {
+                    await application.StopAsync(stopTimeout.Token);
+                }
+                catch (OperationCanceledException)
+                {
+                    Log.Warning("Timed out stopping the AppHost after publishing");
+                }
+            }
+
+            if (!manifestWritten && !File.Exists(outputPath))
+            {
+                Log.Error("Manifest was not written to {OutputPath}", outputPath);
+                return 1;
+            }
+
+            return 0;
+        }
 
         private static string? GetArgumentValue(string[] args, string name)
         {
