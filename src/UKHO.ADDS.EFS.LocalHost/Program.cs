@@ -57,9 +57,88 @@ namespace UKHO.ADDS.EFS.LocalHost
 
             var app = builder.Build();
 
-            await app.RunAsync();
+            var manifestPath = GetManifestOutputPath(args);
+
+            if (manifestPath is null)
+            {
+                await app.RunAsync();
+            }
+            else
+            {
+                await RunUntilManifestPublishedAsync(app, manifestPath);
+            }
 
             return 0;
+        }
+
+        private static string? GetManifestOutputPath(string[] args)
+        {
+            var publisher = GetArgumentValue(args, "--publisher");
+            if (!string.Equals(publisher, "manifest", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            var outputPath = GetArgumentValue(args, "--output-path");
+            return string.IsNullOrWhiteSpace(outputPath) ? null : Path.GetFullPath(outputPath);
+        }
+
+        private static string? GetArgumentValue(string[] args, string name)
+        {
+            for (var i = 0; i < args.Length; i++)
+            {
+                if (args[i].Equals(name, StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                {
+                    return args[i + 1];
+                }
+
+                if (args[i].StartsWith(name + "=", StringComparison.OrdinalIgnoreCase))
+                {
+                    return args[i][(name.Length + 1)..];
+                }
+            }
+
+            return null;
+        }
+
+        private static async Task RunUntilManifestPublishedAsync(DistributedApplication app, string manifestPath)
+        {
+            var startedUtc = DateTime.UtcNow.AddSeconds(-1);
+            var runTask = app.RunAsync();
+            var deadline = DateTime.UtcNow.AddMinutes(15);
+
+            while (!runTask.IsCompleted && DateTime.UtcNow < deadline)
+            {
+                var file = new FileInfo(manifestPath);
+                if (file.Exists && file.Length > 0 && file.LastWriteTimeUtc >= startedUtc)
+                {
+                    break;
+                }
+
+                await Task.Delay(500);
+            }
+
+            if (runTask.IsCompleted)
+            {
+                await runTask;
+                return;
+            }
+
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            Log.Information("Manifest written to {ManifestPath}, stopping AppHost", manifestPath);
+
+            try
+            {
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+                await app.StopAsync(cts.Token);
+                await runTask.WaitAsync(TimeSpan.FromSeconds(60));
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or TimeoutException)
+            {
+                Log.Warning("AppHost did not stop gracefully after manifest publish; forcing exit");
+                await Log.CloseAndFlushAsync();
+                Environment.Exit(0);
+            }
         }
 
         private static async Task BuildEfs(IDistributedApplicationBuilder builder)
