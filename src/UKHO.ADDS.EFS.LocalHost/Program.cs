@@ -31,7 +31,10 @@ namespace UKHO.ADDS.EFS.LocalHost
             Log.Information("ADDS EFS Local Host Aspire Orchestrator");
 
             var builder = DistributedApplication.CreateBuilder(args);
-            builder.Configuration.SetBasePath(Directory.GetCurrentDirectory());
+            if (!builder.ExecutionContext.IsPublishMode)
+            {
+                builder.Configuration.SetBasePath(Directory.GetCurrentDirectory());
+            }
 
             await BuildEfs(builder);
 
@@ -206,8 +209,9 @@ namespace UKHO.ADDS.EFS.LocalHost
         }
 
         /// <summary>
-        /// Aspire 13.x keeps the AppHost process alive after the manifest has been published (observed in the azd package/provision pipeline),
-        /// which makes 'azd' wait forever. When an output path is supplied, stop the host once the manifest file has been written.
+        /// Aspire 13.x+ continues running publish pipeline steps (container runtime checks, Azure credential lookups) after the manifest
+        /// has been written, which keeps the AppHost alive and makes 'azd' wait forever. azd only needs the manifest, so stop the host
+        /// once it has been written. Returns a non-zero exit code if publishing failed or no manifest was produced.
         /// </summary>
         private static async Task<int> RunPublishAsync(DistributedApplication application, string[] args)
         {
@@ -221,8 +225,8 @@ namespace UKHO.ADDS.EFS.LocalHost
                 return 0;
             }
 
-            var deadline = startedUtc.AddMinutes(15);
             var manifestWritten = false;
+            var deadline = startedUtc.AddMinutes(15);
 
             while (!runTask.IsCompleted && DateTime.UtcNow < deadline)
             {
@@ -239,6 +243,12 @@ namespace UKHO.ADDS.EFS.LocalHost
                 await Task.Delay(TimeSpan.FromMilliseconds(500));
             }
 
+            if (runTask.IsFaulted)
+            {
+                Log.Error(runTask.Exception, "AppHost failed while publishing");
+                return 1;
+            }
+
             if (!runTask.IsCompleted)
             {
                 using var stopTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
@@ -251,6 +261,12 @@ namespace UKHO.ADDS.EFS.LocalHost
                 {
                     Log.Warning("Timed out stopping the AppHost after publishing");
                 }
+            }
+
+            if (!manifestWritten && !File.Exists(outputPath))
+            {
+                Log.Error("Manifest was not written to {OutputPath}", outputPath);
+                return 1;
             }
 
             var finalManifest = new FileInfo(outputPath);
