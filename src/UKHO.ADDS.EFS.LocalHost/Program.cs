@@ -39,10 +39,10 @@ namespace UKHO.ADDS.EFS.LocalHost
 
             if (builder.ExecutionContext.IsPublishMode)
             {
-                await RunPublishAsync(application, args);
+                var exitCode = await RunPublishAsync(application, args);
                 Log.CloseAndFlush();
-                Environment.Exit(0);
-                return 0;
+                Environment.Exit(exitCode);
+                return exitCode;
             }
 
             await application.RunAsync();
@@ -209,7 +209,7 @@ namespace UKHO.ADDS.EFS.LocalHost
         /// Aspire 13.x keeps the AppHost process alive after the manifest has been published (observed in the azd package/provision pipeline),
         /// which makes 'azd' wait forever. When an output path is supplied, stop the host once the manifest file has been written.
         /// </summary>
-        private static async Task RunPublishAsync(DistributedApplication application, string[] args)
+        private static async Task<int> RunPublishAsync(DistributedApplication application, string[] args)
         {
             var startedUtc = DateTime.UtcNow;
             var outputPath = GetArgumentValue(args, "--output-path");
@@ -218,10 +218,11 @@ namespace UKHO.ADDS.EFS.LocalHost
             if (outputPath is null)
             {
                 await runTask;
-                return;
+                return 0;
             }
 
             var deadline = startedUtc.AddMinutes(15);
+            var manifestWritten = false;
 
             while (!runTask.IsCompleted && DateTime.UtcNow < deadline)
             {
@@ -229,6 +230,7 @@ namespace UKHO.ADDS.EFS.LocalHost
 
                 if (manifest.Exists && manifest.Length > 0 && manifest.LastWriteTimeUtc >= startedUtc)
                 {
+                    manifestWritten = true;
                     Log.Information("Manifest written to {OutputPath}, stopping AppHost", outputPath);
                     await Task.Delay(TimeSpan.FromSeconds(5));
                     break;
@@ -250,13 +252,28 @@ namespace UKHO.ADDS.EFS.LocalHost
                     Log.Warning("Timed out stopping the AppHost after publishing");
                 }
             }
+
+            var finalManifest = new FileInfo(outputPath);
+            if (!manifestWritten && (!finalManifest.Exists || finalManifest.Length == 0 || finalManifest.LastWriteTimeUtc < startedUtc))
+            {
+                Log.Error("Manifest was not written to {OutputPath}", outputPath);
+                return 1;
+            }
+
+            return 0;
         }
 
         private static string? GetArgumentValue(string[] args, string name)
         {
-            for (var i = 0; i < args.Length - 1; i++)
+            var prefix = name + "=";
+            for (var i = 0; i < args.Length; i++)
             {
-                if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase))
+                if (args[i].StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    return args[i][prefix.Length..];
+                }
+
+                if (string.Equals(args[i], name, StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
                 {
                     return args[i + 1];
                 }
